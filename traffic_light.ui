@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>620</width>
+    <height>560</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Система управления светофором — Юсубова М.О.</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QWidget {
+    background-color: #181b22;
+    color: #e6e8ec;
+    font-family: "Segoe UI", Arial;
+    font-size: 10pt;
+}
+QGroupBox {
+    border: 1px solid #323846;
+    border-radius: 10px;
+    margin-top: 14px;
+    padding: 12px;
+    font-weight: bold;
+    color: #4cd137;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 14px;
+    padding: 0 6px;
+}
+QGroupBox:disabled {
+    color: #5c6375;
+    border: 1px solid #252934;
+}
+QPushButton {
+    background-color: #262c3a;
+    border: 1px solid #3f485e;
+    border-radius: 6px;
+    padding: 8px 14px;
+    color: #ffffff;
+    font-weight: bold;
+}
+QPushButton:hover {
+    background-color: #323a4d;
+    border: 1px solid #4cd137;
+}
+QPushButton:disabled {
+    background-color: #1f232e;
+    color: #52596b;
+}
+QComboBox {
+    background-color: #232834;
+    border: 1px solid #3f485e;
+    border-radius: 5px;
+    padding: 5px 10px;
+    color: #ffffff;
+}
+QLabel#lampCarRed, QLabel#lampCarYellow, QLabel#lampCarGreen,
+QLabel#lampPedRed, QLabel#lampPedGreen {
+    background-color: #2b303d;
+    border: 2px solid #454d61;
+    border-radius: 30px;
+}</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="verticalLayoutMain">
+    <item>
+     <widget class="QGroupBox" name="groupConn">
+      <property name="title">
+       <string>Подключение и режим работы</string>
+      </property>
+      <layout class="QHBoxLayout" name="horizontalLayoutConn">
+       <item>
+        <widget class="QComboBox" name="comboPort"/>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnConnect">
+         <property name="text">
+          <string>Подключить</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="radioAuto">
+         <property name="text">
+          <string>Автоматический режим</string>
+         </property>
+         <property name="checked">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="radioManual">
+         <property name="text">
+          <string>Ручной режим</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="horizontalLayoutLights">
+      <item>
+       <widget class="QGroupBox" name="groupCarLight">
+        <property name="title">
+         <string>Светофор для транспорта</string>
+        </property>
+        <layout class="QVBoxLayout" name="verticalLayoutCar">
+         <item alignment="Qt::AlignHCenter">
+          <widget class="QLabel" name="lampCarRed">
+           <property name="minimumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item alignment="Qt::AlignHCenter">
+          <widget class="QLabel" name="lampCarYellow">
+           <property name="minimumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item alignment="Qt::AlignHCenter">
+          <widget class="QLabel" name="lampCarGreen">
+           <property name="minimumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QGroupBox" name="groupPedLight">
+        <property name="title">
+         <string>Светофор для пешеходов</string>
+        </property>
+        <layout class="QVBoxLayout" name="verticalLayoutPed">
+         <item alignment="Qt::AlignHCenter">
+          <widget class="QLabel" name="lampPedRed">
+           <property name="minimumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item alignment="Qt::AlignHCenter">
+          <widget class="QLabel" name="lampPedGreen">
+           <property name="minimumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>60</width>
+             <height>60</height>
+            </size>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnPedestrian">
+           <property name="text">
+            <string>🚶 Кнопка пешехода</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </item>
+    <item>
+     <widget class="QGroupBox" name="groupStatus">
+      <property name="title">
+       <string>Статус датчиков и фазы</string>
+      </property>
+      <layout class="QVBoxLayout" name="verticalLayoutStatus">
+       <item>
+        <widget class="QLabel" name="lblPhase">
+         <property name="text">
+          <string>Текущая фаза: Движение транспорта</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="lblSensor">
+         <property name="text">
+          <string>Датчик приближения авто: Нет машин</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="lblPedRequest">
+         <property name="text">
+          <string>Запрос пешехода: Ожидание нажатия</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QGroupBox" name="groupManual">
+      <property name="enabled">
+       <bool>false</bool>
+      </property>
+      <property name="title">
+       <string>Ручное управление фазами (блокировка конфликтов)</string>
+      </property>
+      <layout class="QHBoxLayout" name="horizontalLayoutManual">
+       <item>
+        <widget class="QPushButton" name="btnPhaseCarGreen">
+         <property name="text">
+          <string>Фаза 1: Авто Зеленый</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnPhaseYellow">
+         <property name="text">
+          <string>Фаза 2: Желтый</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnPhasePedGreen">
+         <property name="text">
+          <string>Фаза 3: Пешеход Зеленый</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
