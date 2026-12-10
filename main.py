@@ -3,7 +3,8 @@ import random
 from PySide6.QtWidgets import QApplication, QMainWindow
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtCore import QFile, QTimer
-
+from database import TrafficDatabase
+from serial_handler import ArduinoSerialHandler
 
 class TrafficLightApp(QMainWindow):
     def __init__(self):
@@ -19,20 +20,19 @@ class TrafficLightApp(QMainWindow):
         self.setStyleSheet(self.ui.styleSheet())
         self.resize(self.ui.size())
 
-        # Состояние виртуального контроллера Arduino
-        self.is_connected = False
-        self.current_phase = 1      # 1: Авто Зеленый, 2: Желтый, 3: Пешеход Зеленый
+        self.db = TrafficDatabase("traffic.db")
+        self.arduino = ArduinoSerialHandler(baudrate=9600)
+
+        self.is_sim_mode = False
+        self.current_phase = 1
         self.ped_request = False
         self.car_detected = False
-        self.phase_ticks = 0        # Счетчик секунд текущей фазы
-        self.ped_wait_ticks = 0     # Счетчик секунд после нажатия кнопки пешехода
+        self.phase_ticks = 0
+        self.ped_wait_ticks = 0
 
-        self.ui.comboPort.clear()
-        self.ui.comboPort.addItem("COM3 (Arduino Uno — Эмулятор)")
-
+        self.update_ports()
         self.set_lamps(1)
 
-        # Подключение кнопок и переключателей
         self.ui.btnConnect.clicked.connect(self.toggle_connection)
         self.ui.radioAuto.toggled.connect(self.change_mode)
         self.ui.radioManual.toggled.connect(self.change_mode)
@@ -42,9 +42,15 @@ class TrafficLightApp(QMainWindow):
         self.ui.btnPhaseYellow.clicked.connect(lambda: self.manual_set_phase(2))
         self.ui.btnPhasePedGreen.clicked.connect(lambda: self.manual_set_phase(3))
 
-        # Таймер опроса контроллера (1 раз в секунду)
-        self.sim_timer = QTimer(self)
-        self.sim_timer.timeout.connect(self.arduino_simulation_step)
+        self.poll_timer = QTimer(self)
+        self.poll_timer.timeout.connect(self.poll_controller)
+
+    def update_ports(self):
+        self.ui.comboPort.clear()
+        real_ports = self.arduino.get_available_ports()
+        for port in real_ports:
+            self.ui.comboPort.addItem(port)
+        self.ui.comboPort.addItem("COM3 (Эмулятор Arduino Uno)")
 
     def set_lamps(self, phase_code):
         self.current_phase = phase_code
@@ -62,105 +68,113 @@ class TrafficLightApp(QMainWindow):
         if phase_code == 1:
             self.ui.lampCarGreen.setStyleSheet(green_on)
             self.ui.lampPedRed.setStyleSheet(red_on)
-            self.ui.lblPhase.setText("Текущая фаза: Фаза 1 — Авто: Зеленый (15 с) | Пешеход: Красный")
+            self.ui.lblPhase.setText("Текущая фаза: Фаза 1 — Авто: Зеленый | Пешеход: Красный")
         elif phase_code == 2:
             self.ui.lampCarYellow.setStyleSheet(yellow_on)
             self.ui.lampPedRed.setStyleSheet(red_on)
-            self.ui.lblPhase.setText("Текущая фаза: Фаза 2 — Авто: Желтый (2 с) | Пешеход: Красный")
+            self.ui.lblPhase.setText("Текущая фаза: Фаза 2 — Авто: Желтый | Пешеход: Красный")
         elif phase_code == 3:
             self.ui.lampCarRed.setStyleSheet(red_on)
             self.ui.lampPedGreen.setStyleSheet(green_on)
-            self.ui.lblPhase.setText("Текущая фаза: Фаза 3 — Авто: Красный | Пешеход: Зеленый (5 с)")
+            self.ui.lblPhase.setText("Текущая фаза: Фаза 3 — Авто: Красный | Пешеход: Зеленый")
 
     def toggle_connection(self):
-        if not self.is_connected:
-            self.is_connected = True
-            self.ui.btnConnect.setText("Отключить")
-            self.phase_ticks = 0
-            self.ped_wait_ticks = 0
-            print("[COM3] Соединение с Arduino установлено. Режим: AUTO")
-            self.sim_timer.start(1000)
+        if not (self.arduino.is_connected or self.is_sim_mode):
+            selected = self.ui.comboPort.currentText()
+            if "Эмулятор" in selected:
+                self.is_sim_mode = True
+                self.ui.btnConnect.setText("Отключить")
+                self.phase_ticks = 0
+                self.ped_wait_ticks = 0
+                self.poll_timer.start(1000)
+            else:
+                try:
+                    self.arduino.connect(selected)
+                    self.ui.btnConnect.setText("Отключить")
+                    QTimer.singleShot(2000, self.change_mode)
+                    self.poll_timer.start(500)
+                except Exception as e:
+                    self.ui.lblSensor.setText(f"Ошибка подключения: {e}")
         else:
-            self.sim_timer.stop()
-            self.is_connected = False
+            self.poll_timer.stop()
+            if self.arduino.is_connected:
+                self.arduino.disconnect()
+            self.is_sim_mode = False
             self.ui.btnConnect.setText("Подключить")
             self.ui.lblSensor.setText("Датчик приближения авто: Отключен")
-            print("[COM3] Соединение закрыто.")
 
     def press_pedestrian_button(self):
-        if not self.is_connected:
-            self.ui.lblPedRequest.setText("Запрос пешехода: Сначала нажмите «Подключить»")
+        if not (self.arduino.is_connected or self.is_sim_mode):
+            self.ui.lblPedRequest.setText("Запрос пешехода: Сначала подключите контроллер")
             return
         if self.current_phase == 1 and not self.ped_request:
             self.ped_request = True
             self.ped_wait_ticks = 0
-            self.ui.lblPedRequest.setText("Запрос пешехода: Кнопка нажата! Зеленый включится через 5 сек")
-            print("[INPUT] Нажата кнопка пешехода (D7 -> LOW). Ожидание 5 сек до пешеходной фазы...")
+            self.ui.lblPedRequest.setText("Запрос пешехода: Кнопка нажата (ожидание 5 с)")
 
     def change_mode(self):
         is_manual = self.ui.radioManual.isChecked()
         self.ui.groupManual.setEnabled(is_manual)
-        if self.is_connected:
-            mode_str = "MODE:MANUAL" if is_manual else "MODE:AUTO"
-            print(f"[TX -> Arduino] {mode_str}")
+        if self.arduino.is_connected:
+            self.arduino.send_command("MODE:MANUAL" if is_manual else "MODE:AUTO")
 
     def manual_set_phase(self, phase_code):
-        if self.ui.radioManual.isChecked() and self.is_connected:
+        if self.ui.radioManual.isChecked() and (self.arduino.is_connected or self.is_sim_mode):
             self.set_lamps(phase_code)
-            print(f"[TX -> Arduino] PHASE:{phase_code} (Ручное переключение с блокировкой)")
+            if self.arduino.is_connected:
+                self.arduino.send_command(f"PHASE:{phase_code}")
+            phase_names = {
+                1: "Фаза 1: Авто Зеленый | Пешеход Красный",
+                2: "Фаза 2: Авто Желтый | Пешеход Красный",
+                3: "Фаза 3: Авто Красный | Пешеход Зеленый"
+            }
+            self.db.add_new_record(int(self.car_detected), int(self.ped_request), phase_names[phase_code], mode_id=2)
 
-    def arduino_simulation_step(self):
-        # Имитация датчика приближения автомобилей (пин D8)
-        self.car_detected = random.choice([True, False, False])
-        self.ui.lblSensor.setText(
-            f"Датчик приближения авто: {'Машина обнаружена (D8=1)' if self.car_detected else 'Нет машин (D8=0)'}"
-        )
+    def poll_controller(self):
+        phase_names = {
+            1: "Фаза 1: Авто Зеленый | Пешеход Красный",
+            2: "Фаза 2: Авто Желтый | Пешеход Красный",
+            3: "Фаза 3: Авто Красный | Пешеход Зеленый"
+        }
+        mode_id = 2 if self.ui.radioManual.isChecked() else 1
 
-        # Логика автоматического режима по твоим таймингам (15с -> 2с -> 5с)
-        if self.ui.radioAuto.isChecked():
-            self.phase_ticks += 1
+        if self.arduino.is_connected:
+            try:
+                data = self.arduino.read_sensor_data()
+                if data:
+                    car_det, ped_req, phase_code = data
+                    self.car_detected = bool(car_det)
+                    self.ped_request = bool(ped_req)
+                    self.ui.lblSensor.setText(f"Датчик приближения авто: {'Машина обнаружена' if car_det else 'Нет машин'}")
+                    self.ui.lblPedRequest.setText(f"Запрос пешехода: {'Ожидает' if ped_req else 'Нет'}")
+                    self.set_lamps(phase_code)
+                    self.db.add_new_record(car_det, ped_req, phase_names.get(phase_code, "Фаза 1"), mode_id)
+            except Exception as e:
+                print(f"Ошибка чтения порта: {e}")
 
-            if self.current_phase == 1:
-                if self.ped_request:
-                    self.ped_wait_ticks += 1
-                    rem = max(0, 5 - self.ped_wait_ticks)
-                    self.ui.lblPedRequest.setText(f"Запрос пешехода: Ожидание перехода ({rem} сек)...")
-                    # Через 3 сек после нажатия включаем желтый (на 2 сек), итого ровно 5 сек до зеленого
-                    if self.ped_wait_ticks >= 3:
+        elif self.is_sim_mode:
+            self.car_detected = random.choice([True, False, False])
+            self.ui.lblSensor.setText(f"Датчик приближения авто: {'Машина обнаружена' if self.car_detected else 'Нет машин'}")
+            if self.ui.radioAuto.isChecked():
+                self.phase_ticks += 1
+                if self.current_phase == 1:
+                    if self.ped_request:
+                        self.ped_wait_ticks += 1
+                        if self.ped_wait_ticks >= 3:
+                            self.set_lamps(2)
+                            self.phase_ticks = 0
+                    elif self.phase_ticks >= 15:
                         self.set_lamps(2)
                         self.phase_ticks = 0
-                else:
-                    # Обычный цикл: зеленый для авто горит 15 секунд
-                    rem_car = max(0, 15 - self.phase_ticks)
-                    self.ui.lblPhase.setText(
-                        f"Текущая фаза: Фаза 1 — Авто: Зеленый ({rem_car} с) | Пешеход: Красный"
-                    )
-                    if self.phase_ticks >= 15:
-                        self.set_lamps(2)
-                        self.phase_ticks = 0
-
-            elif self.current_phase == 2:
-                # Желтый горит 2 секунды, затем включается зеленый пешеходам
-                if self.phase_ticks >= 2:
+                elif self.current_phase == 2 and self.phase_ticks >= 2:
                     self.set_lamps(3)
                     self.ped_request = False
                     self.ped_wait_ticks = 0
-                    self.ui.lblPedRequest.setText("Запрос пешехода: Переход разрешен (5 с)")
                     self.phase_ticks = 0
-
-            elif self.current_phase == 3:
-                # Зеленый для пешеходов горит 5 секунд, затем возврат к Фазе 1
-                rem_ped = max(0, 5 - self.phase_ticks)
-                self.ui.lblPhase.setText(
-                    f"Текущая фаза: Фаза 3 — Авто: Красный | Пешеход: Зеленый ({rem_ped} с)"
-                )
-                if self.phase_ticks >= 5:
+                elif self.current_phase == 3 and self.phase_ticks >= 5:
                     self.set_lamps(1)
-                    self.ui.lblPedRequest.setText("Запрос пешехода: Ожидание нажатия")
                     self.phase_ticks = 0
-
-        print(f"[RX <- Arduino] DATA:{int(self.car_detected)},{int(self.ped_request)},{self.current_phase}")
-
+            self.db.add_new_record(int(self.car_detected), int(self.ped_request), phase_names[self.current_phase], mode_id)
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
